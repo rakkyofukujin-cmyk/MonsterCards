@@ -1,13 +1,17 @@
 import { STARTER_DECK_COUNTS } from './balance.js';
+import { isKnownCard } from './cards.js';
+import { STARTER_DECK } from './deck.js';
 
 export const SAVE_KEY = 'monstercards.save';
 export const BACKUP_KEY = 'monstercards.save.backup';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export const createSave = () => ({
   version: SAVE_VERSION,
   record: { win: 0, lose: 0, draw: 0 },
   collection: { ...STARTER_DECK_COUNTS },
+  deck: [...STARTER_DECK],
+  pendingPacks: [], // もらったあと、まだ1枚選んでいないパック
 });
 
 const isObject = (value) =>
@@ -29,12 +33,16 @@ export function normalizeSave(data) {
     version: Math.max(SAVE_VERSION, toCount(data.version, 0)),
     record: { ...record },
     collection: { ...base.collection },
+    deck: Array.isArray(data.deck) ? data.deck : base.deck,
+    pendingPacks: Array.isArray(data.pendingPacks) ? data.pendingPacks.filter(Array.isArray) : [],
   };
   for (const key of Object.keys(base.record)) {
     normalized.record[key] = toCount(record[key], 0);
   }
   for (const [id, count] of Object.entries(collection)) {
-    normalized.collection[id] = toCount(count, base.collection[id] ?? 0);
+    // カードは減らないので、初期デッキの分は必ず持っている（初期デッキが変わった古いデータも補う）
+    const owned = base.collection[id] ?? 0;
+    normalized.collection[id] = Math.max(toCount(count, owned), owned);
   }
   return normalized;
 }
@@ -70,17 +78,27 @@ export function writeSave(storage, save) {
   }
 }
 
-/** 対戦結果を記録する。rewardCardId があればコレクションに加える。 */
-export function recordResult(save, result, rewardCardId = null) {
-  const next = {
+/** 対戦結果を記録する。pack があれば、選んでいないパックとして加える。 */
+export function recordResult(save, result, pack = null) {
+  return {
     ...save,
     record: { ...save.record, [result]: save.record[result] + 1 },
+    pendingPacks: pack ? [...save.pendingPacks, pack] : save.pendingPacks,
   };
-  if (rewardCardId) {
-    next.collection = {
-      ...save.collection,
-      [rewardCardId]: (save.collection[rewardCardId] ?? 0) + 1,
-    };
-  }
-  return next;
+}
+
+/** 次に選ぶパック。知らないカード（新しい版のもの）が入ったパックは、消さずに飛ばす。 */
+export const nextPack = (save) =>
+  save.pendingPacks.find((pack) => pack.length > 0 && pack.every(isKnownCard)) ?? null;
+
+/** パックから1枚選んでコレクションに加え、パックをなくす（残りは手に入らない）。 */
+export function pickFromPack(save, pack, cardId) {
+  const key = JSON.stringify(pack);
+  const index = save.pendingPacks.findIndex((other) => JSON.stringify(other) === key);
+  if (index === -1 || !pack.includes(cardId)) return save;
+  return {
+    ...save,
+    collection: { ...save.collection, [cardId]: (save.collection[cardId] ?? 0) + 1 },
+    pendingPacks: save.pendingPacks.toSpliced(index, 1),
+  };
 }

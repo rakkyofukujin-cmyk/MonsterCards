@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { createGame, drawCard, playTurn } from './game/engine.js';
-import { pickRewardCard } from './game/reward.js';
-import { loadSave, recordResult, writeSave } from './game/save.js';
+import { validateDeck } from './game/deck.js';
+import { createGame, drawCard, endTurn, playTurn } from './game/engine.js';
+import { openPack } from './game/pack.js';
+import { loadSave, nextPack, pickFromPack, recordResult, writeSave } from './game/save.js';
 import BattleScreen from './screens/BattleScreen.jsx';
 import DeckScreen from './screens/DeckScreen.jsx';
 import TitleScreen from './screens/TitleScreen.jsx';
@@ -19,12 +20,29 @@ export default function App() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [screen, setScreen] = useState('title');
   const [game, setGame] = useState(null);
-  const [rewardCardId, setRewardCardId] = useState(null);
+  // 直前にパックから選んだカード（画面の表示用）
+  const [pickedCardId, setPickedCardId] = useState(null);
+
+  const deckErrors = validateDeck(save.deck, save.collection);
+  const pack = nextPack(save);
+
+  const updateSave = (change) => {
+    // 別のタブで進んだ記録を消さないよう、保存済みのデータに足す
+    const latest = saveFailed ? save : loadSave(getStorage());
+    const next = change(latest);
+    setSave(next);
+    setSaveFailed(!writeSave(getStorage(), next));
+  };
+
+  const showScreen = (next) => {
+    setPickedCardId(null);
+    setScreen(next);
+  };
 
   const startGame = () => {
-    setGame(createGame());
-    setRewardCardId(null);
-    setScreen('battle');
+    if (deckErrors.length > 0) return;
+    setGame(createGame({ playerDeck: save.deck }));
+    showScreen('battle');
   };
 
   const handlePlay = (uid) => {
@@ -32,17 +50,18 @@ export default function App() {
     if (next === game) return;
     setGame(next);
     if (next.status !== 'finished') return;
-
-    const reward = next.result === 'win' ? pickRewardCard() : null;
-    // 別のタブで進んだ記録を消さないよう、保存済みのデータに足す
-    const latest = saveFailed ? save : loadSave(getStorage());
-    const nextSave = recordResult(latest, next.result, reward);
-    setRewardCardId(reward);
-    setSave(nextSave);
-    setSaveFailed(!writeSave(getStorage(), nextSave));
+    // パックの中身は勝った時点で決めて保存する（開き直して選び直せないように）
+    const wonPack = next.result === 'win' ? openPack() : null;
+    updateSave((latest) => recordResult(latest, next.result, wonPack));
   };
 
-  const isPlaying = game?.status === 'playing';
+  const handlePick = (cardId) => {
+    updateSave((latest) => pickFromPack(latest, pack, cardId));
+    setPickedCardId(cardId);
+  };
+
+  // 決着したあとも、最後の勝負が場に出ている間は対戦に戻れる
+  const inBattle = game !== null && (game.status === 'playing' || game.field !== null);
 
   return (
     <div className="app">
@@ -54,27 +73,38 @@ export default function App() {
       {screen === 'title' && (
         <TitleScreen
           save={save}
-          canResume={isPlaying}
-          onResume={() => setScreen('battle')}
+          canResume={inBattle}
+          deckErrors={deckErrors}
+          pack={pack}
+          pickedCardId={pickedCardId}
+          onPick={handlePick}
+          onResume={() => showScreen('battle')}
           onStart={startGame}
-          onShowDeck={() => setScreen('deck')}
+          onShowDeck={() => showScreen('deck')}
         />
       )}
       {screen === 'deck' && (
         <DeckScreen
-          backLabel={isPlaying ? '対戦にもどる' : 'タイトルにもどる'}
-          onBack={() => setScreen(isPlaying ? 'battle' : 'title')}
+          save={save}
+          errors={deckErrors}
+          inBattle={inBattle}
+          onChange={(deck) => updateSave((latest) => ({ ...latest, deck }))}
+          onBack={() => showScreen(inBattle ? 'battle' : 'title')}
         />
       )}
       {screen === 'battle' && (
         <BattleScreen
           game={game}
-          rewardCardId={rewardCardId}
+          pack={pack}
+          pickedCardId={pickedCardId}
+          deckErrors={deckErrors}
           onDraw={() => setGame(drawCard(game))}
           onPlay={handlePlay}
+          onEndTurn={() => setGame(endTurn(game))}
+          onPick={handlePick}
           onRestart={startGame}
-          onShowDeck={() => setScreen('deck')}
-          onTitle={() => setScreen('title')}
+          onShowDeck={() => showScreen('deck')}
+          onTitle={() => showScreen('title')}
         />
       )}
     </div>

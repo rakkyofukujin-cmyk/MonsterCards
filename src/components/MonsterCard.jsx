@@ -1,22 +1,35 @@
 import { ABILITIES, TYPES } from '../game/cards.js';
 
-export const STAT_LABELS = [
+const STAT_LABELS = [
   ['attack', '攻'],
   ['heal', '回'],
   ['defense', '防'],
 ];
 
-/** モンスターのカード1枚。stats を渡すと相性をかけた数値を表示する。 */
-export default function MonsterCard({ card, stats = card, as: Tag = 'div', className = '', ...rest }) {
+/**
+ * モンスターのカード1枚。
+ * stats と ability を渡すと、出すターンや相性を反映した内容を表示する。
+ */
+export default function MonsterCard({
+  card,
+  stats = card,
+  ability = card.abilities[0],
+  note,
+  as: Tag = 'div',
+  className = '',
+  ...rest
+}) {
   const type = TYPES[card.type];
   return (
-    <Tag className={`card type-${card.type} ${card.rarity} ${className}`} {...rest}>
+    <Tag className={`card type-${card.type} rarity-${card.rarity} ${className}`} {...rest}>
       <span className="card-head">
         <span className="card-type">
           {type.icon}
           {type.name}
         </span>
-        {card.rarity === 'rare' && <span className="card-rare">レア</span>}
+        <span className="card-rarity" role="img" aria-label={`レア度${card.rarity}`}>
+          {'★'.repeat(card.rarity)}
+        </span>
       </span>
       <span className="card-art" aria-hidden="true">
         {card.icon}
@@ -30,7 +43,8 @@ export default function MonsterCard({ card, stats = card, as: Tag = 'div', class
           </span>
         ))}
       </span>
-      <span className="card-ability">{card.ability && ABILITIES[card.ability].name}</span>
+      <span className="card-ability">{ability && ABILITIES[ability].name}</span>
+      {note !== undefined && <span className="card-note">{note}</span>}
     </Tag>
   );
 }

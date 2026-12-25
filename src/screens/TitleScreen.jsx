@@ -1,8 +1,20 @@
 import { MAX_HP, MAX_TURNS } from '../game/balance.js';
 import { CARDS } from '../game/cards.js';
+import DeckErrors from '../components/DeckErrors.jsx';
+import PackPicker from '../components/PackPicker.jsx';
 import TypeChart from '../components/TypeChart.jsx';
 
-export default function TitleScreen({ save, canResume, onResume, onStart, onShowDeck }) {
+export default function TitleScreen({
+  save,
+  canResume,
+  deckErrors,
+  pack,
+  pickedCardId,
+  onPick,
+  onResume,
+  onStart,
+  onShowDeck,
+}) {
   const { record, collection } = save;
   const kinds = CARDS.filter((card) => collection[card.id] > 0).length;
   const sheets = CARDS.reduce((sum, card) => sum + (collection[card.id] ?? 0), 0);
@@ -24,11 +36,17 @@ export default function TitleScreen({ save, canResume, onResume, onStart, onShow
             対戦のつづき
           </button>
         )}
-        <button className={canResume ? '' : 'primary'} onClick={onStart}>
+        <button className={canResume ? '' : 'primary'} onClick={onStart} disabled={deckErrors.length > 0}>
           {canResume ? '新しく対戦する' : '対戦する'}
         </button>
-        <button onClick={onShowDeck}>デッキを見る</button>
+        {deckErrors.length > 0 && <DeckErrors errors={deckErrors} />}
+        <button onClick={onShowDeck}>デッキを編集する</button>
       </div>
+      {(pack || pickedCardId) && (
+        <section className="panel" aria-label="カードパック">
+          <PackPicker pack={pack} pickedCardId={pickedCardId} onPick={onPick} />
+        </section>
+      )}
       <section className="panel" aria-label="これまでの記録">
         <h2>これまでの記録</h2>
         <p className="record" data-testid="record">

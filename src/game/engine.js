@@ -1,6 +1,6 @@
 import { DRAWS_PER_TURN, HAND_SIZE, MAX_HP, MAX_TURNS } from './balance.js';
 import { chooseAiCard } from './ai.js';
-import { resolveClash } from './battle.js';
+import { NO_EFFECTS, resolveClash } from './battle.js';
 import { getCard } from './cards.js';
 import { STARTER_DECK, validateDeck } from './deck.js';
 
@@ -23,6 +23,7 @@ function createSide(deck, rng) {
     hand: cards.slice(0, HAND_SIZE),
     deck: cards.slice(HAND_SIZE),
     drawsLeft: DRAWS_PER_TURN,
+    effects: NO_EFFECTS,
   };
 }
 
@@ -38,6 +39,8 @@ export function createGame({
     endReason: null, // ko / turnLimit
     player: createSide(playerDeck, rng),
     ai: createSide(aiDeck, rng),
+    // このターンに出された2枚と結果。endTurn で必ず空に戻す（場には何も残らない）
+    field: null,
     history: [],
   };
 }
@@ -51,7 +54,9 @@ function drawForSide(side) {
   return { ...side, deck, hand: [...side.hand, card], drawsLeft: side.drawsLeft - 1 };
 }
 
-export const canDraw = (game) => game.status === 'playing' && sideCanDraw(game.player);
+const canAct = (game) => game.status === 'playing' && game.field === null;
+
+export const canDraw = (game) => canAct(game) && sideCanDraw(game.player);
 
 /** プレイヤーのドロー。引けないときは状態を変えない。 */
 export function drawCard(game) {
@@ -65,39 +70,55 @@ function judge(turn, playerHp, aiHp) {
   return { result, endReason: isKo ? 'ko' : 'turnLimit' };
 }
 
-/** プレイヤーが uid のカードを出し、AIも1枚出して1ターンを解決する。 */
+/** プレイヤーが uid のカードを出し、AIも同時に1枚出して勝負する。結果は endTurn まで場に見える。 */
 export function playTurn(game, uid, rng = Math.random) {
   const played = game.player.hand.find((entry) => entry.uid === uid);
-  if (game.status !== 'playing' || !played) return game;
+  if (!canAct(game) || !played) return game;
 
-  const ai = drawForSide(game.ai);
-  const aiPlayed = chooseAiCard(
-    { hand: ai.hand, turn: game.turn, ownHp: ai.hp, opponentHp: game.player.hp },
-    rng,
-  );
+  const { player, ai, turn } = game;
+  const aiPlayed = chooseAiCard({ hand: ai.hand, turn, ownHp: ai.hp, opponentHp: player.hp }, rng);
   const clash = resolveClash(
-    getCard(played.cardId),
-    getCard(aiPlayed.cardId),
-    game.player.hp,
-    ai.hp,
+    { card: getCard(played.cardId), hp: player.hp, effects: player.effects },
+    { card: getCard(aiPlayed.cardId), hp: ai.hp, effects: ai.effects },
+    turn,
   );
-  const ending = judge(game.turn, clash.player.hp, clash.ai.hp);
+  const ending = judge(turn, clash.player.hp, clash.ai.hp);
 
-  const afterPlay = (side, usedUid, hp) => ({
+  const afterPlay = (side, usedUid, { hp, effects }) => ({
     ...side,
     hp,
+    effects,
     hand: side.hand.filter((entry) => entry.uid !== usedUid),
-    drawsLeft: DRAWS_PER_TURN,
   });
+  const field = { turn, ...clash };
 
   return {
     ...game,
-    turn: ending ? game.turn : game.turn + 1,
     status: ending ? 'finished' : 'playing',
     result: ending?.result ?? null,
     endReason: ending?.endReason ?? null,
-    player: afterPlay(game.player, uid, clash.player.hp),
-    ai: afterPlay(ai, aiPlayed.uid, clash.ai.hp),
-    history: [...game.history, { turn: game.turn, ...clash }],
+    player: afterPlay(player, uid, clash.player),
+    ai: afterPlay(ai, aiPlayed.uid, clash.ai),
+    field,
+    history: [...game.history, field],
   };
 }
+
+/** 場を空にして、決着していなければ次のターンを始める。AIはターンの始めに引く。 */
+export function endTurn(game) {
+  if (game.field === null) return game;
+  if (game.status === 'finished') return { ...game, field: null };
+  return {
+    ...game,
+    turn: game.turn + 1,
+    field: null,
+    player: { ...game.player, drawsLeft: DRAWS_PER_TURN },
+    ai: drawForSide({ ...game.ai, drawsLeft: DRAWS_PER_TURN }),
+  };
+}
+
+/** 使い終わったカードの一覧（場に出ている分は含まない） */
+export const usedCards = (game, side) =>
+  game.history
+    .filter((entry) => entry !== game.field)
+    .map((entry) => ({ turn: entry.turn, cardId: entry[side].cardId }));

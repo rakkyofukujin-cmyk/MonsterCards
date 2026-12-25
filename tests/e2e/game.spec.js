@@ -32,7 +32,29 @@ const readNumber = async (page, testId) =>
 async function playCard(page, index = 0) {
   await hand(page).nth(index).click();
   await button(page, 'このカードを出す').click();
+  await button(page, /次のターンへ|結果を見る/).click();
 }
+
+/** パックから1枚選び、選んだカードの名前を返す */
+async function pickCard(page, index = 0) {
+  await expect(page.getByTestId('pack').locator('.card')).toHaveCount(5);
+  await expect(button(page, 'このカードをもらう')).toBeDisabled();
+  const card = page.getByTestId('pack').locator('.card').nth(index);
+  const name = await card.locator('.card-name').innerText();
+  await card.click();
+  await button(page, 'このカードをもらう').click();
+  await expect(page.getByTestId('picked')).toContainText(name);
+  await expect(page.getByTestId('pack')).toHaveCount(0);
+  return name;
+}
+
+const saveWith = (page, data) =>
+  page.addInitScript(
+    ([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    },
+    [SAVE_KEY, JSON.stringify(data)],
+  );
 
 /** 決着まで遊ぶ。何ターンかかったかと、最後のHPを返す。 */
 async function playUntilEnd(page) {
@@ -72,7 +94,38 @@ test('対戦画面に必要な情報が表示される', async ({ page }) => {
     await expect(page.getByTestId(side).locator('.card')).toBeVisible();
     await expect(page.getByTestId(side).locator('.affinity')).toHaveText(/有利|不利|互角/);
   }
+  // 両者の手札の枚数は、場にカードがある間も見える
+  await expect(page.getByTestId('player-hand-count')).toHaveText('4');
+  await expect(page.getByTestId('ai-hand-count')).toHaveText('4');
+  const names = {};
+  for (const side of ['player', 'ai']) {
+    names[side] = await page.getByTestId(`${side}-played`).locator('.card-name').innerText();
+    await expect(page.getByTestId(`${side}-used`).locator('li')).toHaveCount(0);
+  }
+
+  // ターンが終わると場は空になり、出したカードは捨て札に移る
+  await button(page, '次のターンへ').click();
+  await expect(page.getByTestId('field')).toHaveCount(0);
   await expect(page.getByTestId('turn')).toHaveText('ターン 2 / 10');
+  for (const side of ['player', 'ai']) {
+    await expect(page.getByTestId(`${side}-used`).locator('li')).toHaveCount(1);
+    await expect(page.getByTestId(`${side}-used`)).toContainText(names[side]);
+    await expect(page.getByTestId(`${side}-effects`)).toContainText('1連続');
+  }
+});
+
+test('出すターンによる変化が表示される', async ({ page }) => {
+  await page.goto('./');
+  await button(page, '対戦する').click();
+  await expect(page.getByTestId('stage-info')).toContainText('第1形態');
+  await hand(page).first().click();
+  const stages = page.getByTestId('stages').locator('li');
+  await expect(stages).toHaveCount(3);
+  await expect(page.getByTestId('stages').locator('.current')).toContainText('1〜3ターン');
+  for (let i = 0; i < 3; i += 1) await playCard(page);
+  await expect(page.getByTestId('stage-info')).toContainText('第2形態');
+  await hand(page).first().click();
+  await expect(page.getByTestId('stages').locator('.current')).toContainText('4〜7ターン');
 });
 
 test('ドローは1ターンに1回だけ', async ({ page }) => {
@@ -104,7 +157,8 @@ test('決着・再戦・記録の引き継ぎ（HP0と10ターンの両方が出
     const result = end.player > end.ai ? 'win' : end.player < end.ai ? 'lose' : 'draw';
     record[result] += 1;
     expect(end.text).toContain({ win: '勝ち', lose: '負け', draw: '引き分け' }[result]);
-    await expect(page.getByTestId('reward')).toHaveCount(result === 'win' ? 1 : 0);
+    await expect(page.getByTestId('pack')).toHaveCount(result === 'win' ? 1 : 0);
+    if (result === 'win') await pickCard(page);
     if (Math.min(end.player, end.ai) === 0) {
       seen.ko = true;
     } else {
@@ -138,8 +192,8 @@ test('デッキの合計とモンスターの数値を確認でき、対戦に�
 
   await button(page, 'デッキ').click();
   await expect(page.getByTestId('deck-totals')).toContainText('合計 100 / 100');
-  await expect(page.getByTestId('deck-totals')).toContainText('攻撃 58・回復 16・防御 26');
-  await expect(page.getByTestId('deck-card')).toHaveCount(10);
+  await expect(page.getByTestId('deck-totals')).toContainText('攻撃 54・回復 16・防御 30');
+  await expect(page.getByTestId(/^deck-card-/)).toHaveCount(12);
   await expectNoOverflow(page);
 
   await button(page, '対戦にもどる').click();
@@ -149,6 +203,51 @@ test('デッキの合計とモンスターの数値を確認でき、対戦に�
   await button(page, 'タイトル').click();
   await button(page, '対戦のつづき').click();
   await expect(page.getByTestId('turn')).toHaveText('ターン 2 / 10');
+});
+
+test('タイプが3枚未満のデッキでは対戦を始められず、直すと始められる', async ({ page }) => {
+  await saveWith(page, { version: 2, collection: { rockGolem: 5 } });
+  await page.goto('./');
+  await button(page, 'デッキを編集する').click();
+  const thunder = page.getByTestId('type-thunder');
+  await expect(thunder).toContainText('4枚');
+  await expect(thunder).toContainText('OK');
+
+  for (let i = 0; i < 2; i += 1) {
+    await button(page, 'いなずまオオカミを減らす').click();
+    await button(page, 'いわゴーレムを増やす').click();
+  }
+  await expect(thunder).toContainText('あと1枚');
+  await expect(page.getByTestId('deck-errors')).toContainText('雷のカードを3枚以上');
+  await expectNoOverflow(page);
+  await button(page, 'タイトルにもどる').click();
+  await expect(button(page, '対戦する')).toBeDisabled();
+  await page.reload(); // 編集したデッキは保存されている
+  await expect(button(page, '対戦する')).toBeDisabled();
+
+  await button(page, 'デッキを編集する').click();
+  await button(page, 'いわゴーレムを減らす').click();
+  await button(page, 'いなずまオオカミを増やす').click();
+  await expect(page.getByTestId('deck-errors')).toHaveCount(0);
+  await button(page, 'タイトルにもどる').click();
+  await button(page, '対戦する').click();
+  await expect(hand(page)).toHaveCount(5);
+});
+
+test('選んでいないパックは開き直しても残り、1枚だけ手に入る', async ({ page }) => {
+  const pack = ['seaKing', 'flameDragon', 'crystalGiant', 'shockSpider', 'boltWolf'];
+  await saveWith(page, { version: 2, pendingPacks: [pack] });
+  await page.goto('./');
+  await page.reload();
+  const cards = page.getByTestId('pack').locator('.card');
+  await expect(cards.first().getByRole('img', { name: 'レア度6' })).toHaveText('★★★★★★');
+  await expect(page.getByTestId('collection')).toContainText('20枚');
+  await expectNoOverflow(page);
+  expect(await pickCard(page)).toBe('大海の王');
+  await expect(page.getByTestId('collection')).toContainText('12種類・21枚');
+  await page.reload();
+  await expect(page.getByTestId('pack')).toHaveCount(0);
+  await expect(page.getByTestId('collection')).toContainText('12種類・21枚');
 });
 
 test('古い形のセーブデータで開ける', async ({ page }) => {

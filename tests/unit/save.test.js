@@ -5,9 +5,12 @@ import {
   SAVE_VERSION,
   createSave,
   loadSave,
+  nextPack,
+  pickFromPack,
   recordResult,
   writeSave,
 } from '../../src/game/save.js';
+import { STARTER_DECK } from '../../src/game/deck.js';
 import { memoryStorage } from './helpers.js';
 
 const stored = (value) => memoryStorage({ [SAVE_KEY]: JSON.stringify(value) });
@@ -21,13 +24,42 @@ describe('セーブデータ', () => {
 
   it('保存した記録とコレクションが引き継がれる', () => {
     const storage = memoryStorage();
-    let save = recordResult(createSave(), 'win', 'flameDragon');
+    const pack = ['flameDragon', 'boltWolf', 'boltWolf', 'dropSlime', 'rockGolem'];
+    let save = pickFromPack(recordResult(createSave(), 'win', pack), pack, 'flameDragon');
     save = recordResult(save, 'lose');
     expect(writeSave(storage, save)).toBe(true);
     const loaded = loadSave(storage);
     expect(loaded).toEqual(save);
     expect(loaded.record).toEqual({ win: 1, lose: 1, draw: 0 });
     expect(loaded.collection.flameDragon).toBe(2);
+  });
+
+  it('パックは選ぶまで保存され、選んだ1枚だけが増える', () => {
+    const pack = ['seaKing', 'boltWolf', 'boltWolf', 'dropSlime', 'rockGolem'];
+    const storage = memoryStorage();
+    writeSave(storage, recordResult(createSave(), 'win', pack));
+    const save = loadSave(storage);
+    expect(nextPack(save)).toEqual(pack);
+    expect(save.collection).toEqual(createSave().collection);
+
+    const picked = pickFromPack(save, pack, 'boltWolf');
+    expect(picked.collection).toEqual({ ...save.collection, boltWolf: 3 });
+    expect(nextPack(picked)).toBeNull();
+    // 同じパックから2枚目は選べない。パックにないカードも選べない
+    expect(pickFromPack(picked, pack, 'seaKing')).toBe(picked);
+    expect(pickFromPack(save, pack, 'flameDragon')).toBe(save);
+  });
+
+  it('版1のデータは、初期デッキと足りないカードを補って開ける', () => {
+    const v1 = {
+      version: 1,
+      record: { win: 1, lose: 0, draw: 0 },
+      collection: { flameLizard: 3, whirlTurtle: 1 },
+    };
+    const save = loadSave(stored(v1));
+    expect(save).toMatchObject({ version: SAVE_VERSION, deck: STARTER_DECK, pendingPacks: [] });
+    expect(save.record.win).toBe(1);
+    expect(save.collection).toMatchObject({ flameLizard: 3, whirlTurtle: 2, emberBat: 1 });
   });
 
   it('版番号がなく項目の欠けた古いデータでも、残っている記録を使って開ける', () => {

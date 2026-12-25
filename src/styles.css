@@ -142,17 +142,38 @@ button:disabled {
   --type: #2b6cab;
 }
 
-.card.rare {
-  background: linear-gradient(160deg, #fff6d0, #f0cf74);
+/* レア度の色 */
+.rarity-2 {
+  --paper: #dcefd2;
+}
+.rarity-3 {
+  --paper: #d3e5f7;
+}
+.rarity-4 {
+  --paper: #e6d8f5;
+}
+.rarity-5 {
+  --paper: #ffe08a;
+}
+.rarity-6 {
+  --paper: #ffc9d6;
+}
+
+.card.rarity-5,
+.card.rarity-6 {
+  box-shadow: 0 0 8px var(--paper);
+}
+
+.card-rarity {
+  font-size: 0.62rem;
+  line-height: 1.2;
+  letter-spacing: -0.08em;
+  white-space: nowrap;
 }
 
 .card-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 4px;
-  min-height: 2.5em;
-  align-content: center;
+  display: grid;
+  justify-items: center;
   font-size: 0.7rem;
   font-weight: 700;
 }
@@ -212,6 +233,27 @@ button:disabled {
   gap: 8px;
 }
 
+/* 手札の枚数やHPは、スクロールしても見えるようにする */
+.statuses {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  gap: 6px;
+  padding: 6px 0;
+  background: var(--table);
+}
+
+.side-effects {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.side-effects .charge {
+  margin-left: 10px;
+  color: var(--accent);
+}
+
 .side-line {
   display: flex;
   align-items: baseline;
@@ -224,7 +266,6 @@ button:disabled {
 
 .side-counts {
   margin-left: auto;
-  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -270,19 +311,6 @@ button:disabled {
   font-size: 0.8rem;
 }
 
-.card-slot {
-  display: grid;
-  place-items: center;
-  width: 104px;
-  height: 174px;
-  padding: 8px;
-  border: 2px dashed var(--line);
-  border-radius: 9px;
-  color: var(--muted);
-  font-size: 0.75rem;
-  text-align: center;
-}
-
 .affinity {
   font-size: 0.85rem;
   font-weight: 700;
@@ -302,6 +330,75 @@ button:disabled {
   text-align: center;
 }
 
+.end-turn {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(320px, 100%);
+}
+
+.bonus {
+  color: var(--accent);
+  font-size: 0.78rem;
+}
+
+.card-note {
+  min-height: 1.25em;
+  color: #9a3412;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.stage-info {
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stages li {
+  display: grid;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.stages li.current {
+  border-color: var(--accent);
+  background: var(--table-light);
+}
+
+.used-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.used-cards h3 {
+  margin: 4px 0;
+  font-size: 0.85rem;
+}
+
+.used-cards ol {
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.used-turn {
+  display: inline-block;
+  min-width: 1.7em;
+  color: var(--muted);
+}
+
 .hand-area {
   display: grid;
   gap: 8px;
@@ -319,7 +416,6 @@ button:disabled {
 }
 
 .card-detail {
-  min-height: 4.6em;
   font-size: 0.82rem;
 }
 
@@ -359,14 +455,34 @@ button:disabled {
   color: var(--accent);
 }
 
-.reward {
+/* カードパック */
+.pack {
   display: grid;
   justify-items: center;
-  gap: 6px;
+  gap: 8px;
+  text-align: center;
 }
 
-.reward .card {
+.pack-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 124px));
+  gap: 5px;
+  width: 100%;
+  justify-content: center;
+}
+
+.pack-cards .selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pack .picked {
   width: 104px;
+}
+
+.deck-errors {
+  color: var(--bad);
+  font-size: 0.85rem;
 }
 
 /* タイトル画面 */
@@ -437,6 +553,57 @@ button:disabled {
   font-size: 1.5rem;
 }
 
+.deck-summary {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+
+.type-counts {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 6px 0;
+  text-align: center;
+}
+
+.type-counts li {
+  display: grid;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--table);
+  font-size: 0.8rem;
+}
+
+.type-counts .ok {
+  color: var(--good);
+}
+
+.type-counts .lacking {
+  color: var(--bad);
+}
+
+.deck-ok {
+  color: var(--good);
+  font-size: 0.85rem;
+}
+
+.deck-list .not-owned .card {
+  opacity: 0.55;
+}
+
+.deck-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.deck-steps button {
+  padding: 4px;
+  font-size: 1.1rem;
+}
+
 .deck-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -471,6 +638,11 @@ button:disabled {
     align-items: center;
   }
 
+  .statuses {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
   .field .played:nth-child(2) {
     order: 3;
   }
@@ -481,6 +653,10 @@ button:disabled {
     font-size: 1.05rem;
   }
 
+  .end-turn {
+    order: 4;
+  }
+
   .hand {
     grid-template-columns: repeat(5, 124px);
     justify-content: center;
@@ -488,12 +664,14 @@ button:disabled {
   }
 
   .hand .card-name,
-  .hand .card-head {
+  .hand .card-head,
+  .hand .card-rarity {
     font-size: 0.8rem;
   }
 
   .card-detail {
-    min-height: 3em;
+    width: min(640px, 100%);
+    margin: 0 auto;
     text-align: center;
   }
 
