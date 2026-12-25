@@ -1,0 +1,515 @@
+:root {
+  --table: #1d2b2a;
+  --table-light: #2a3d3a;
+  --line: #48605b;
+  --paper: #f4ecd8;
+  --ink: #2a2320;
+  --text: #f1efe6;
+  --muted: #b4c2bc;
+  --accent: #f0b43c;
+  --good: #8fdc9b;
+  --bad: #ffa08c;
+  font-family: 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', Meiryo,
+    sans-serif;
+  color: var(--text);
+  background: var(--table);
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h2 {
+  font-size: 1rem;
+}
+
+button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--table-light);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 12px;
+}
+
+.notice {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #6b2b20;
+}
+
+.panel {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--table-light);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.screen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.screen-head h1 {
+  font-size: 1.15rem;
+}
+
+.screen-head nav {
+  display: flex;
+  gap: 6px;
+}
+
+/* カード */
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  padding: 5px 4px;
+  border: 2px solid var(--type);
+  border-top-width: 6px;
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.type-fire {
+  --type: #c4492b;
+}
+.type-grass {
+  --type: #3f7d3a;
+}
+.type-rock {
+  --type: #7a6248;
+}
+.type-thunder {
+  --type: #946800;
+}
+.type-water {
+  --type: #2b6cab;
+}
+
+.card.rare {
+  background: linear-gradient(160deg, #fff6d0, #f0cf74);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 4px;
+  min-height: 2.5em;
+  align-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.card-type {
+  color: var(--type);
+}
+
+.card-art {
+  font-size: 1.7rem;
+  line-height: 1.2;
+}
+
+.card-name {
+  display: grid;
+  place-items: center;
+  min-height: 2.5em;
+  font-size: 0.7rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.card-stats {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  max-width: 34px;
+  border-radius: 4px;
+  background: rgb(42 35 32 / 9%);
+  font-size: 0.95rem;
+}
+
+.stat-label {
+  font-size: 0.65rem;
+}
+
+.stat.zero {
+  opacity: 0.6;
+}
+
+.card-ability {
+  min-height: 1.25em;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+/* 対戦画面 */
+.battle-screen {
+  display: grid;
+  gap: 8px;
+}
+
+.side-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.hp-value b {
+  font-size: 1.35rem;
+}
+
+.side-counts {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.hp-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #0f1817;
+}
+
+.hp-bar span {
+  display: block;
+  height: 100%;
+  background: var(--good);
+  transition: width 0.3s;
+}
+
+.side-status.ai .hp-bar span {
+  background: var(--bad);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #15201f;
+}
+
+.played {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+}
+
+.played .card {
+  width: 104px;
+}
+
+.played-owner {
+  font-size: 0.8rem;
+}
+
+.card-slot {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 174px;
+  padding: 8px;
+  border: 2px dashed var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.affinity {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.advantage {
+  color: var(--good);
+}
+
+.disadvantage {
+  color: var(--bad);
+}
+
+.clash-log {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.hand-area {
+  display: grid;
+  gap: 8px;
+}
+
+.hand {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.hand .card.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.card-detail {
+  min-height: 4.6em;
+  font-size: 0.82rem;
+}
+
+.detail-affinity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
+.battle-actions,
+.result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.battle-actions small {
+  display: block;
+  font-size: 0.7rem;
+}
+
+.result {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+
+.result h2 {
+  font-size: 1.6rem;
+}
+
+.result h2:focus {
+  outline: none;
+}
+
+.result.win h2 {
+  color: var(--accent);
+}
+
+.reward {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.reward .card {
+  width: 104px;
+}
+
+/* タイトル画面 */
+.title-screen,
+.deck-screen {
+  display: grid;
+  gap: 14px;
+}
+
+.title-screen {
+  max-width: 560px;
+  margin: 0 auto;
+  padding-top: 20px;
+}
+
+.title-screen header {
+  text-align: center;
+}
+
+.title-monsters {
+  font-size: 2.6rem;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+}
+
+.title-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.record {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.type-chart ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 8px 0;
+}
+
+.type-chart li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.type-chart p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.chip {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--type);
+  font-weight: 700;
+}
+
+.beats {
+  font-size: 0.85rem;
+}
+
+/* デッキ画面 */
+.deck-total b {
+  font-size: 1.5rem;
+}
+
+.deck-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px 8px;
+}
+
+.deck-list li p {
+  display: grid;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.abilities div {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.abilities dt {
+  flex: 0 0 5em;
+  font-weight: 700;
+}
+
+@media (min-width: 760px) {
+  .battle-screen {
+    gap: 12px;
+  }
+
+  .field {
+    grid-template-columns: 150px 1fr 150px;
+    align-items: center;
+  }
+
+  .field .played:nth-child(2) {
+    order: 3;
+  }
+
+  .clash-log {
+    grid-column: auto;
+    order: 2;
+    font-size: 1.05rem;
+  }
+
+  .hand {
+    grid-template-columns: repeat(5, 124px);
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .hand .card-name,
+  .hand .card-head {
+    font-size: 0.8rem;
+  }
+
+  .card-detail {
+    min-height: 3em;
+    text-align: center;
+  }
+
+  .detail-affinity {
+    justify-content: center;
+  }
+
+  .battle-actions,
+  .result-actions {
+    width: min(480px, 100%);
+    margin: 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-bar span {
+    transition: none;
+  }
+}
